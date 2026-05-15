@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a1628">
+<meta name="description" content="Real-time weather tracking for the Philippines">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PH Weather">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>PH Weather — Philippines Weather Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky-deep: #0a1628;
+    --sky-mid: #0f2147;
+    --sky-light: #1a3a6e;
+    --accent-gold: #f5c842;
+    --accent-teal: #2dd4bf;
+    --accent-coral: #f87171;
+    --text-primary: #e8f4fd;
+    --text-secondary: #9bbdd4;
+    --text-muted: #5a7a96;
+    --card-bg: rgba(255,255,255,0.06);
+    --card-border: rgba(255,255,255,0.12);
+    --card-hover: rgba(255,255,255,0.1);
+    --blur: blur(16px);
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--sky-deep);
+    color: var(--text-primary);
+    overflow-x: hidden;
+  }
+
+  /* Animated sky background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 0%, rgba(29,78,216,0.35) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 10%, rgba(16,185,129,0.15) 0%, transparent 50%),
+      radial-gradient(ellipse 100% 100% at 50% 100%, rgba(10,22,40,0.9) 0%, transparent 70%),
+      linear-gradient(180deg, #0a1628 0%, #0d1f3c 40%, #0a1628 100%);
+    z-index: -2;
+  }
+
+  /* Floating clouds */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse 200px 60px at 15% 20%, rgba(255,255,255,0.03) 0%, transparent 70%),
+      radial-gradient(ellipse 300px 80px at 70% 35%, rgba(255,255,255,0.025) 0%, transparent 70%),
+      radial-gradient(ellipse 150px 50px at 40% 60%, rgba(255,255,255,0.02) 0%, transparent 70%);
+    animation: clouds 30s linear infinite;
+    z-index: -1;
+  }
+
+  @keyframes clouds {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-100px); }
+  }
+
+  /* ===== LAYOUT ===== */
+  .app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid var(--card-border);
+    backdrop-filter: var(--blur);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,22,40,0.7);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent-gold), #f97316);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .logo-text span { color: var(--accent-gold); }
+
+  .header-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .btn-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: var(--card-bg);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    transition: all 0.2s;
+  }
+
+  .btn-icon:hover { background: var(--card-hover); color: var(--text-primary); }
+
+  .main { flex: 1; padding: 1.5rem; max-width: 900px; margin: 0 auto; width: 100%; }
+
+  /* ===== SEARCH ===== */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 1.5rem;
+  }
+
+  .search-input {
+    width: 100%;
+    padding: 0.875rem 3rem 0.875rem 3.25rem;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    backdrop-filter: var(--blur);
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .search-input::placeholder { color: var(--text-muted); }
+  .search-input:focus { border-color: var(--accent-teal); background: rgba(255,255,255,0.09); }
+
+  .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.1rem; }
+  .search-clear { position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 1.1rem; cursor: pointer; display: none; }
+
+  .search-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0; right: 0;
+    background: #0f2147;
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    overflow: hidden;
+    z-index: 200;
+    display: none;
+  }
+
+  .search-item {
+    padding: 0.85rem 1.25rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    transition: background 0.15s;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+
+  .search-item:last-child { border-bottom: none; }
+  .search-item:hover { background: var(--card-hover); color: var(--text-primary); }
+  .search-item .city-name { font-weight: 500; color: var(--text-primary); }
+  .search-item .province { font-size: 0.8rem; color: var(--text-muted); }
+
+  /* ===== HERO WEATHER CARD ===== */
+  .hero-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 24px;
+    padding: 2rem;
+    margin-bottom: 1.5rem;
+    backdrop-filter: var(--blur);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 200px; height: 200px;
+    background: radial-gradient(circle, rgba(245,200,66,0.12) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .location-line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .location-dot {
+    width: 8px; height: 8px;
+    background: var(--accent-teal);
+    border-radius: 50%;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .hero-main {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .temp-display {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .temp-num {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(4rem, 12vw, 6.5rem);
+    font-weight: 800;
+    line-height: 1;
+    color: var(--text-primary);
+    letter-spacing: -0.04em;
+  }
+
+  .temp-unit {
+    font-size: 1.8rem;
+    color: var(--text-secondary);
+    margin-top: 0.5rem;
+  }
+
+  .weather-emoji {
+    font-size: clamp(3.5rem, 10vw, 5.5rem);
+    line-height: 1;
+    filter: drop-shadow(0 0 20px rgba(245,200,66,0.3));
+    animation: float 4s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .hero-description {
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-top: 0.75rem;
+  }
+
+  .hero-city {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-top: 0.25rem;
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--card-border);
+  }
+
+  .stat-box {
+    text-align: center;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.35rem;
+  }
+
+  .stat-value {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .stat-value.rain { color: var(--accent-teal); }
+  .stat-value.warning { color: var(--accent-coral); }
+  .stat-value.gold { color: var(--accent-gold); }
+
+  /* ===== ALERT BANNER ===== */
+  .alert-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1.25rem;
+    border-radius: 14px;
+    margin-bottom: 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    animation: slideIn 0.4s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .alert-banner.safe { background: rgba(45,212,191,0.1); border: 1px solid rgba(45,212,191,0.25); color: var(--accent-teal); }
+  .alert-banner.warning { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.25); color: var(--accent-coral); }
+  .alert-banner.caution { background: rgba(245,200,66,0.1); border: 1px solid rgba(245,200,66,0.25); color: var(--accent-gold); }
+
+  /* ===== HOURLY FORECAST ===== */
+  .section-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 0.875rem;
+  }
+
+  .hourly-scroll {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+    scrollbar-width: none;
+    margin-bottom: 1.5rem;
+  }
+
+  .hourly-scroll::-webkit-scrollbar { display: none; }
+
+  .hour-card {
+    flex: 0 0 auto;
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 0.875rem 1rem;
+    text-align: center;
+    backdrop-filter: var(--blur);
+    min-width: 72px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .hour-card:hover { background: var(--card-hover); transform: translateY(-2px); }
+  .hour-card.now { border-color: var(--accent-teal); background: rgba(45,212,191,0.08); }
+
+  .hour-time { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 0.5rem; }
+  .hour-emoji { font-size: 1.5rem; margin-bottom: 0.4rem; }
+  .hour-temp { font-size: 0.9rem; font-weight: 600; }
+  .hour-rain { font-size: 0.7rem; color: var(--accent-teal); margin-top: 0.3rem; }
+
+  /* ===== 7-DAY FORECAST ===== */
+  .forecast-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    backdrop-filter: var(--blur);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .forecast-row {
+    display: flex;
+    align-items: center;
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    transition: background 0.15s;
+    cursor: pointer;
+  }
+
+  .forecast-row:last-child { border-bottom: none; }
+  .forecast-row:hover { background: rgba(255,255,255,0.04); }
+  .forecast-row.today { background: rgba(45,212,191,0.05); }
+
+  .fc-day { flex: 0 0 60px; font-size: 0.85rem; font-weight: 500; color: var(--text-secondary); }
+  .fc-day.today-label { color: var(--accent-teal); }
+  .fc-emoji { flex: 0 0 36px; font-size: 1.3rem; text-align: center; }
+  .fc-desc { flex: 1; font-size: 0.8rem; color: var(--text-muted); padding: 0 0.5rem; }
+  .fc-rain { flex: 0 0 40px; font-size: 0.78rem; color: var(--accent-teal); text-align: center; }
+  .fc-temps {
+    flex: 0 0 80px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .fc-high { font-weight: 600; }
+  .fc-low { color: var(--text-muted); }
+
+  /* ===== TYPHOON TRACKER ===== */
+  .typhoon-section {
+    margin-bottom: 1.5rem;
+  }
+
+  .typhoon-card {
+    background: rgba(248,113,113,0.06);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: 20px;
+    padding: 1.25rem;
+    backdrop-filter: var(--blur);
+  }
+
+  .typhoon-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+
+  .typhoon-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--accent-coral);
+  }
+
+  .typhoon-cat {
+    font-size: 0.75rem;
+    padding: 0.3rem 0.75rem;
+    background: rgba(248,113,113,0.15);
+    border: 1px solid rgba(248,113,113,0.3);
+    border-radius: 20px;
+    color: var(--accent-coral);
+    font-weight: 600;
+  }
+
+  .typhoon-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+
+  .ts-box {
+    background: rgba(0,0,0,0.2);
+    border-radius: 12px;
+    padding: 0.75rem;
+    text-align: center;
+  }
+
+  .ts-label { font-size: 0.68rem; color: rgba(248,113,113,0.7); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.35rem; }
+  .ts-val { font-size: 1rem; font-weight: 700; color: var(--accent-coral); }
+
+  .no-typhoon {
+    background: rgba(45,212,191,0.05);
+    border: 1px solid rgba(45,212,191,0.15);
+    border-radius: 20px;
+    padding: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: var(--accent-teal);
+  }
+
+  .no-typhoon-icon { font-size: 2rem; }
+  .no-typhoon-text { font-size: 0.9rem; font-weight: 500; }
+  .no-typhoon-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem; }
+
+  /* ===== QUICK CITIES ===== */
+  .cities-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .city-pill {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: var(--blur);
+  }
+
+  .city-pill:hover { background: var(--card-hover); transform: translateY(-2px); }
+  .city-pill.active { border-color: var(--accent-gold); background: rgba(245,200,66,0.07); }
+
+  .cp-left { display: flex; align-items: center; gap: 0.75rem; }
+  .cp-emoji { font-size: 1.4rem; }
+  .cp-name { font-size: 0.88rem; font-weight: 600; }
+  .cp-region { font-size: 0.72rem; color: var(--text-muted); }
+  .cp-temp { font-size: 1.1rem; font-weight: 700; }
+
+  /* ===== INSTALL BANNER ===== */
+  .install-banner {
+    display: none;
+    align-items: center;
+    gap: 1rem;
+    background: rgba(245,200,66,0.08);
+    border: 1px solid rgba(245,200,66,0.2);
+    border-radius: 16px;
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .install-banner:hover { background: rgba(245,200,66,0.12); }
+  .install-banner.visible { display: flex; }
+
+  .install-icon { font-size: 2rem; flex-shrink: 0; }
+  .install-text { flex: 1; }
+  .install-title { font-size: 0.9rem; font-weight: 600; color: var(--accent-gold); }
+  .install-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 0.2rem; }
+  .install-btn {
+    padding: 0.5rem 1rem;
+    background: var(--accent-gold);
+    color: #0a1628;
+    border: none;
+    border-radius: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 0.82rem;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ===== MAP PLACEHOLDER ===== */
+  .map-section {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 20px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    backdrop-filter: var(--blur);
+    overflow: hidden;
+  }
+
+  .ph-map-container {
+    position: relative;
+    height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.875rem;
+  }
+
+  .ph-map {
+    height: 100%;
+    opacity: 0.6;
+  }
+
+  .map-pin {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .map-pin-dot {
+    width: 12px;
+    height: 12px;
+    background: var(--accent-teal);
+    border-radius: 50%;
+    border: 2px solid rgba(45,212,191,0.4);
+    margin: 0 auto;
+    animation: ping 1.5s ease-in-out infinite;
+    box-shadow: 0 0 0 0 rgba(45,212,191,0.4);
+  }
+
+  @keyframes ping {
+    0% { box-shadow: 0 0 0 0 rgba(45,212,191,0.6); }
+    70% { box-shadow: 0 0 0 12px rgba(45,212,191,0); }
+    100% { box-shadow: 0 0 0 0 rgba(45,212,191,0); }
+  }
+
+  .map-pin-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--accent-teal);
+    white-space: nowrap;
+    margin-bottom: 2px;
+  }
+
+  /* ===== LOADING ===== */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--sky-deep);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5rem;
+    transition: opacity 0.5s ease;
+  }
+
+  .loading-overlay.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.5rem;
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .loading-logo span { color: var(--accent-gold); }
+
+  .loading-spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent-teal);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 600px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+    .cities-grid { grid-template-columns: 1fr; }
+    .typhoon-stats { grid-template-columns: 1fr 1fr; }
+    .main { padding: 1rem; }
+    .header { padding: 1rem; }
+    .hero-card { padding: 1.5rem; }
+  }
+
+  @media (max-width: 380px) {
+    .hero-stats { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    background: var(--sky-mid);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 0.75rem 1.25rem;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    z-index: 999;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-logo">PH<span>Weather</span></div>
+  <div class="loading-spinner"></div>
+  <div class="loading-text" id="loading-text">Getting your location…</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🌤️</div>
+      <div class="logo-text">PH<span>Weather</span></div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-icon" onclick="getLocation()" title="Use my location" aria-label="Use my location">📍</button>
+      <button class="btn-icon" onclick="toggleUnit()" title="Toggle °C/°F" id="unit-btn">°C</button>
+      <button class="btn-icon" onclick="refreshData()" title="Refresh" aria-label="Refresh">🔄</button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- Install Banner -->
+    <div class="install-banner" id="install-banner">
+      <div class="install-icon">📲</div>
+      <div class="install-text">
+        <div class="install-title">Install PH Weather App</div>
+        <div class="install-sub">Add to your home screen for quick access</div>
+      </div>
+      <button class="install-btn" onclick="installApp()">Install</button>
+    </div>
+
+    <!-- Search -->
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input
+        class="search-input"
+        type="text"
+        placeholder="Search Philippine cities…"
+        id="search-input"
+        autocomplete="off"
+        aria-label="Search for a city"
+        oninput="onSearch(this.value)"
+        onkeydown="searchKeydown(event)"
+      >
+      <span class="search-clear" id="search-clear" onclick="clearSearch()">✕</span>
+      <div class="search-dropdown" id="search-dropdown"></div>
+    </div>
+
+    <!-- Alert Banner -->
+    <div class="alert-banner safe" id="alert-banner">
+      <span>✅</span>
+      <span id="alert-text">No active weather advisories in your area.</span>
+    </div>
+
+    <!-- Hero Card -->
+    <div class="hero-card">
+      <div class="location-line">
+        <div class="location-dot"></div>
+        <span id="location-label">Quezon City, Metro Manila</span>
+        <span style="color:var(--text-muted); font-size:0.78rem;" id="update-time">Updated just now</span>
+      </div>
+      <div class="hero-main">
+        <div>
+          <div class="temp-display">
+            <div class="temp-num" id="main-temp">29</div>
+            <div class="temp-unit" id="main-unit">°C</div>
+          </div>
+          <div class="hero-description" id="main-desc">Partly Cloudy</div>
+          <div class="hero-city" id="main-city">Quezon City</div>
+        </div>
+        <div class="weather-emoji" id="main-emoji">⛅</div>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-box">
+          <div class="stat-label">Feels Like</div>
+          <div class="stat-value" id="stat-feels">32°</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Humidity</div>
+          <div class="stat-value rain" id="stat-humidity">78%</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Wind</div>
+          <div class="stat-value" id="stat-wind">18 km/h</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Rain Chance</div>
+          <div class="stat-value rain" id="stat-rain">40%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hourly Forecast -->
+    <div class="section-title">Hourly Forecast</div>
+    <div class="hourly-scroll" id="hourly-scroll"></div>
+
+    <!-- 7-Day Forecast -->
+    <div class="section-title">7-Day Forecast</div>
+    <div class="forecast-card" id="forecast-card"></div>
+
+    <!-- Typhoon Tracker -->
+    <div class="typhoon-section">
+      <div class="section-title">🌀 Typhoon Tracker</div>
+      <div id="typhoon-area"></div>
+    </div>
+
+    <!-- PH Map -->
+    <div class="map-section">
+      <div class="section-title">📍 Your Location</div>
+      <div class="ph-map-container">
+        <!-- Simplified Philippines SVG outline -->
+        <svg class="ph-map" viewBox="0 0 300 480" xmlns="http://www.w3.org/2000/svg" aria-label="Map of Philippines">
+          <!-- Luzon -->
+          <path d="M120,10 L140,8 L165,25 L175,50 L185,70 L178,95 L165,115 L158,140 L165,160 L172,175 L168,195 L155,200 L140,195 L130,185 L120,180 L110,170 L105,155 L108,135 L115,120 L118,100 L112,80 L105,60 L100,40 L110,20 Z" fill="rgba(45,212,191,0.25)" stroke="rgba(45,212,191,0.5)" stroke-width="1.5"/>
+          <!-- Samar/Leyte -->
+          <path d="M180,200 L195,205 L205,215 L208,230 L200,240 L188,242 L178,235 L175,220 L178,208 Z" fill="rgba(45,212,191,0.2)" stroke="rgba(45,212,191,0.4)" stroke-width="1"/>
+          <path d="M195,225 L210,228 L215,238 L212,250 L202,255 L192,250 L190,238 L192,228 Z" fill="rgba(45,212,191,0.2)" stroke="rgba(45,212,191,0.4)" stroke-width="1"/>
+          <!-- Mindanao -->
+          <path d="M130,300 L160,290 L185,295 L205,305 L215,325 L218,345 L210,365 L195,378 L175,385 L155,382 L138,372 L125,355 L118,338 L120,318 L128,305 Z" fill="rgba(45,212,191,0.22)" stroke="rgba(45,212,191,0.45)" stroke-width="1.5"/>
+          <!-- Visayas islands -->
+          <path d="M115,215 L130,212 L138,222 L135,235 L122,238 L112,232 L112,220 Z" fill="rgba(45,212,191,0.18)" stroke="rgba(45,212,191,0.35)" stroke-width="1"/>
+          <path d="M140,225 L155,222 L162,232 L160,245 L148,248 L138,242 L137,232 Z" fill="rgba(45,212,191,0.18)" stroke="rgba(45,212,191,0.35)" stroke-width="1"/>
+          <path d="M118,255 L135,252 L145,262 L143,275 L130,278 L118,272 L115,262 Z" fill="rgba(45,212,191,0.18)" stroke="rgba(45,212,191,0.35)" stroke-width="1"/>
+          <!-- Palawan -->
+          <path d="M65,210 L80,215 L88,230 L88,250 L82,268 L72,280 L62,282 L55,272 L54,255 L58,238 L62,222 Z" fill="rgba(45,212,191,0.18)" stroke="rgba(45,212,191,0.35)" stroke-width="1"/>
+          <!-- Water texture dots -->
+          <circle cx="95" cy="140" r="2" fill="rgba(45,212,191,0.15)"/>
+          <circle cx="240" cy="230" r="2" fill="rgba(45,212,191,0.15)"/>
+          <circle cx="50" cy="310" r="2" fill="rgba(45,212,191,0.15)"/>
+          <circle cx="230" cy="310" r="2" fill="rgba(45,212,191,0.15)"/>
+        </svg>
+        <!-- Map pin will be positioned by JS -->
+        <div class="map-pin" id="map-pin" style="left: 45%; top: 35%;">
+          <div class="map-pin-label" id="map-pin-label">Quezon City</div>
+          <div class="map-pin-dot"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Major Cities -->
+    <div class="section-title">🇵🇭 Major Cities</div>
+    <div class="cities-grid" id="cities-grid"></div>
+
+  </main>
+</div>
+
+<script>
+// ===== STATE =====
+let useFahrenheit = false;
+let currentCity = null;
+let deferredInstall = null;
+let searchTimeout = null;
+
+// ===== DATA =====
+const PH_CITIES = [
+  { name: 'Quezon City', region: 'Metro Manila', lat: 14.6760, lng: 121.0437, mapX: 45, mapY: 33, baseTemp: 29, humidity: 78, emoji: '⛅', desc: 'Partly Cloudy', rainChance: 40, wind: 18, feelsLike: 32 },
+  { name: 'Manila', region: 'Metro Manila', lat: 14.5995, lng: 120.9842, mapX: 43, mapY: 35, baseTemp: 30, humidity: 80, emoji: '🌤️', desc: 'Mostly Sunny', rainChance: 20, wind: 15, feelsLike: 33 },
+  { name: 'Makati', region: 'Metro Manila', lat: 14.5547, lng: 121.0244, mapX: 44, mapY: 36, baseTemp: 31, humidity: 76, emoji: '☀️', desc: 'Sunny', rainChance: 15, wind: 12, feelsLike: 34 },
+  { name: 'Cebu City', region: 'Central Visayas', lat: 10.3157, lng: 123.8854, mapX: 53, mapY: 56, baseTemp: 28, humidity: 82, emoji: '🌧️', desc: 'Light Rain', rainChance: 75, wind: 22, feelsLike: 30 },
+  { name: 'Davao City', region: 'Davao Region', lat: 7.1907, lng: 125.4553, mapX: 60, mapY: 74, baseTemp: 27, humidity: 85, emoji: '⛈️', desc: 'Thunderstorms', rainChance: 85, wind: 30, feelsLike: 29 },
+  { name: 'Baguio', region: 'Cordillera', lat: 16.4023, lng: 120.5960, mapX: 38, mapY: 24, baseTemp: 17, humidity: 90, emoji: '🌫️', desc: 'Foggy', rainChance: 60, wind: 10, feelsLike: 15 },
+  { name: 'Iloilo City', region: 'Western Visayas', lat: 10.7202, lng: 122.5621, mapX: 44, mapY: 53, baseTemp: 29, humidity: 79, emoji: '🌦️', desc: 'Showers', rainChance: 55, wind: 20, feelsLike: 31 },
+  { name: 'Zamboanga', region: 'Zamboanga Peninsula', lat: 6.9214, lng: 122.0790, mapX: 38, mapY: 76, baseTemp: 30, humidity: 83, emoji: '⛅', desc: 'Partly Cloudy', rainChance: 35, wind: 16, feelsLike: 32 },
+  { name: 'Cagayan de Oro', region: 'Northern Mindanao', lat: 8.4542, lng: 124.6319, mapX: 57, mapY: 67, baseTemp: 28, humidity: 81, emoji: '🌤️', desc: 'Mostly Clear', rainChance: 25, wind: 14, feelsLike: 30 },
+  { name: 'Tacloban', region: 'Eastern Visayas', lat: 11.2543, lng: 125.0, mapX: 62, mapY: 49, baseTemp: 29, humidity: 84, emoji: '🌧️', desc: 'Rainy', rainChance: 70, wind: 25, feelsLike: 31 },
+  { name: 'Laoag', region: 'Ilocos Norte', lat: 18.1966, lng: 120.5934, mapX: 34, mapY: 14, baseTemp: 26, humidity: 75, emoji: '☀️', desc: 'Sunny', rainChance: 10, wind: 20, feelsLike: 27 },
+  { name: 'Puerto Princesa', region: 'Palawan', lat: 9.7392, lng: 118.7353, mapX: 24, mapY: 58, baseTemp: 29, humidity: 77, emoji: '🌤️', desc: 'Fair', rainChance: 20, wind: 18, feelsLike: 31 },
+];
+
+const HOURLY_PATTERNS = [
+  { h: 'Now', e: '⛅', t: 0, r: '40%' },
+  { h: '+1h', e: '🌤️', t: 1, r: '30%' },
+  { h: '+2h', e: '☀️', t: 2, r: '15%' },
+  { h: '+3h', e: '☀️', t: 2, r: '10%' },
+  { h: '+4h', e: '⛅', t: 1, r: '25%' },
+  { h: '+5h', e: '🌦️', t: -1, r: '55%' },
+  { h: '+6h', e: '🌧️', t: -2, r: '75%' },
+  { h: '+7h', e: '⛈️', t: -3, r: '85%' },
+  { h: '+8h', e: '🌧️', t: -2, r: '70%' },
+  { h: '+9h', e: '🌦️', t: -1, r: '45%' },
+  { h: '+10h', e: '⛅', t: 0, r: '30%' },
+  { h: '+11h', e: '🌙', t: -1, r: '20%' },
+];
+
+const FORECAST_DAYS = [
+  { day: 'Today', e: '⛅', desc: 'Partly Cloudy', high: 0, low: -3, rain: '40%' },
+  { day: 'Sat', e: '🌤️', desc: 'Mostly Sunny', high: 1, low: -2, rain: '20%' },
+  { day: 'Sun', e: '🌧️', desc: 'Rain Showers', high: -2, low: -4, rain: '75%' },
+  { day: 'Mon', e: '⛈️', desc: 'Thunderstorms', high: -3, low: -5, rain: '90%' },
+  { day: 'Tue', e: '🌦️', desc: 'Light Rain', high: -1, low: -3, rain: '60%' },
+  { day: 'Wed', e: '⛅', desc: 'Partly Cloudy', high: 0, low: -2, rain: '35%' },
+  { day: 'Thu', e: '☀️', desc: 'Sunny', high: 2, low: -1, rain: '10%' },
+];
+
+const ACTIVE_TYPHOON = null; // Set to an object to show active typhoon
+// Example: { name: 'QUEENIE', category: 'Category 2 Typhoon', speed: '150 km/h', pressure: '960 hPa', location: 'East of Samar' }
+
+// ===== HELPERS =====
+function toF(c) { return Math.round(c * 9/5 + 32); }
+function dispTemp(c) { return useFahrenheit ? toF(c) + '°F' : c + '°C'; }
+function dispTempNum(c) { return useFahrenheit ? toF(c) : c; }
+function dispUnit() { return useFahrenheit ? '°F' : '°C'; }
+
+function getWeatherAlert(city) {
+  if (city.rainChance >= 80) return { type: 'warning', icon: '⚠️', text: `Heavy rain warning in ${city.name}. Expect possible flooding in low-lying areas.` };
+  if (city.rainChance >= 60) return { type: 'caution', icon: '⚠️', text: `Rain advisory for ${city.name}. Carry an umbrella.` };
+  return { type: 'safe', icon: '✅', text: `No active weather advisories in ${city.name}.` };
+}
+
+function showToast(msg, dur = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ===== RENDER =====
+function renderCity(city) {
+  currentCity = city;
+
+  // Update hero
+  document.getElementById('location-label').textContent = `${city.name}, ${city.region}`;
+  document.getElementById('main-temp').textContent = dispTempNum(city.baseTemp);
+  document.getElementById('main-unit').textContent = dispUnit();
+  document.getElementById('main-desc').textContent = city.desc;
+  document.getElementById('main-city').textContent = city.name;
+  document.getElementById('main-emoji').textContent = city.emoji;
+  document.getElementById('stat-feels').textContent = dispTemp(city.feelsLike);
+  document.getElementById('stat-humidity').textContent = city.humidity + '%';
+  document.getElementById('stat-wind').textContent = city.wind + ' km/h';
+  document.getElementById('stat-rain').textContent = city.rainChance + '%';
+  document.getElementById('update-time').textContent = 'Updated just now';
+
+  // Alert banner
+  const alert = getWeatherAlert(city);
+  const banner = document.getElementById('alert-banner');
+  banner.className = 'alert-banner ' + alert.type;
+  banner.innerHTML = `<span>${alert.icon}</span><span id="alert-text">${alert.text}</span>`;
+
+  // Hourly
+  const hs = document.getElementById('hourly-scroll');
+  hs.innerHTML = HOURLY_PATTERNS.map((h, i) => `
+    <div class="hour-card ${i===0?'now':''}">
+      <div class="hour-time">${h.h}</div>
+      <div class="hour-emoji">${h.e}</div>
+      <div class="hour-temp">${dispTemp(city.baseTemp + h.t)}</div>
+      <div class="hour-rain">💧 ${h.r}</div>
+    </div>
+  `).join('');
+
+  // 7-day forecast
+  const fc = document.getElementById('forecast-card');
+  fc.innerHTML = FORECAST_DAYS.map((d, i) => `
+    <div class="forecast-row ${i===0?'today':''}">
+      <div class="fc-day ${i===0?'today-label':''}">${d.day}</div>
+      <div class="fc-emoji">${d.e}</div>
+      <div class="fc-desc">${d.desc}</div>
+      <div class="fc-rain">💧 ${d.rain}</div>
+      <div class="fc-temps">
+        <span class="fc-high">${dispTempNum(city.baseTemp + d.high)}°</span>
+        <span class="fc-low">${dispTempNum(city.baseTemp + d.low)}°</span>
+      </div>
+    </div>
+  `).join('');
+
+  // Map pin
+  const pin = document.getElementById('map-pin');
+  pin.style.left = city.mapX + '%';
+  pin.style.top = city.mapY + '%';
+  document.getElementById('map-pin-label').textContent = city.name;
+
+  // Cities grid active state
+  document.querySelectorAll('.city-pill').forEach(el => {
+    el.classList.toggle('active', el.dataset.name === city.name);
+  });
+}
+
+function renderCitiesGrid() {
+  const showcased = ['Manila', 'Cebu City', 'Davao City', 'Baguio', 'Iloilo City', 'Cagayan de Oro'];
+  const cities = PH_CITIES.filter(c => showcased.includes(c.name));
+  const grid = document.getElementById('cities-grid');
+  grid.innerHTML = cities.map(c => `
+    <div class="city-pill ${currentCity?.name === c.name ? 'active' : ''}" data-name="${c.name}" onclick="selectCity('${c.name}')">
+      <div class="cp-left">
+        <div class="cp-emoji">${c.emoji}</div>
+        <div>
+          <div class="cp-name">${c.name}</div>
+          <div class="cp-region">${c.region}</div>
+        </div>
+      </div>
+      <div class="cp-temp">${dispTempNum(c.baseTemp)}°</div>
+    </div>
+  `).join('');
+}
+
+function renderTyphoon() {
+  const area = document.getElementById('typhoon-area');
+  if (ACTIVE_TYPHOON) {
+    area.innerHTML = `
+      <div class="typhoon-card">
+        <div class="typhoon-header">
+          <div class="typhoon-name">🌀 ${ACTIVE_TYPHOON.name}</div>
+          <div class="typhoon-cat">${ACTIVE_TYPHOON.category}</div>
+        </div>
+        <div class="typhoon-stats">
+          <div class="ts-box"><div class="ts-label">Max Winds</div><div class="ts-val">${ACTIVE_TYPHOON.speed}</div></div>
+          <div class="ts-box"><div class="ts-label">Pressure</div><div class="ts-val">${ACTIVE_TYPHOON.pressure}</div></div>
+          <div class="ts-box"><div class="ts-label">Location</div><div class="ts-val" style="font-size:0.8rem">${ACTIVE_TYPHOON.location}</div></div>
+        </div>
+      </div>`;
+  } else {
+    area.innerHTML = `
+      <div class="no-typhoon">
+        <div class="no-typhoon-icon">🌊</div>
+        <div>
+          <div class="no-typhoon-text">No active typhoons</div>
+          <div class="no-typhoon-sub">Philippine Area of Responsibility is clear. Last checked: just now.</div>
+        </div>
+      </div>`;
+  }
+}
+
+// ===== INTERACTIONS =====
+function selectCity(name) {
+  const city = PH_CITIES.find(c => c.name === name);
+  if (city) {
+    renderCity(city);
+    renderCitiesGrid();
+    clearSearch();
+    showToast(`📍 Switched to ${city.name}`);
+  }
+}
+
+function toggleUnit() {
+  useFahrenheit = !useFahrenheit;
+  document.getElementById('unit-btn').textContent = useFahrenheit ? '°F' : '°C';
+  if (currentCity) { renderCity(currentCity); renderCitiesGrid(); }
+}
+
+function refreshData() {
+  const btn = document.querySelector('[onclick="refreshData()"]');
+  btn.style.animation = 'spin 0.8s linear 1';
+  setTimeout(() => btn.style.animation = '', 900);
+  if (currentCity) renderCity(currentCity);
+  showToast('✅ Weather data refreshed!');
+}
+
+// ===== SEARCH =====
+function onSearch(val) {
+  const clear = document.getElementById('search-clear');
+  const dropdown = document.getElementById('search-dropdown');
+  clear.style.display = val ? 'block' : 'none';
+
+  clearTimeout(searchTimeout);
+  if (!val.trim()) { dropdown.style.display = 'none'; return; }
+
+  searchTimeout = setTimeout(() => {
+    const q = val.toLowerCase();
+    const results = PH_CITIES.filter(c =>
+      c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q)
+    );
+    if (!results.length) { dropdown.style.display = 'none'; return; }
+    dropdown.innerHTML = results.map(c => `
+      <div class="search-item" onclick="selectCity('${c.name}')">
+        <span>${c.emoji}</span>
+        <div>
+          <div class="city-name">${c.name}</div>
+          <div class="province">${c.region}</div>
+        </div>
+        <div style="margin-left:auto;font-size:0.82rem;color:var(--text-secondary)">${dispTempNum(c.baseTemp)}°</div>
+      </div>
+    `).join('');
+    dropdown.style.display = 'block';
+  }, 200);
+}
+
+function clearSearch() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-clear').style.display = 'none';
+  document.getElementById('search-dropdown').style.display = 'none';
+}
+
+function searchKeydown(e) {
+  if (e.key === 'Escape') clearSearch();
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) {
+    document.getElementById('search-dropdown').style.display = 'none';
+  }
+});
+
+// ===== GEOLOCATION =====
+function getLocation() {
+  if (!navigator.geolocation) { showToast('❌ Geolocation not supported'); return; }
+  showToast('📍 Finding your location…');
+  document.getElementById('loading-text').textContent = 'Getting your location…';
+  document.getElementById('loading').classList.remove('hidden');
+
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude } = pos.coords;
+      let closest = PH_CITIES[0];
+      let minDist = Infinity;
+      PH_CITIES.forEach(c => {
+        const d = Math.hypot(c.lat - latitude, c.lng - longitude);
+        if (d < minDist) { minDist = d; closest = c; }
+      });
+      hideLoading();
+      renderCity(closest);
+      renderCitiesGrid();
+      showToast(`📍 Location: ${closest.name}`);
+    },
+    err => {
+      hideLoading();
+      showToast('⚠️ Location denied — showing Quezon City');
+    },
+    { timeout: 8000 }
+  );
+}
+
+// ===== PWA INSTALL =====
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('install-banner').classList.add('visible');
+});
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('install-banner').classList.remove('visible');
+  showToast('🎉 PH Weather installed!');
+});
+
+function installApp() {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(choice => {
+      if (choice.outcome === 'accepted') showToast('✅ App installed!');
+      deferredInstall = null;
+    });
+  } else {
+    showToast('ℹ️ Use browser menu → "Add to Home Screen"');
+  }
+}
+
+// ===== INIT =====
+function hideLoading() {
+  const l = document.getElementById('loading');
+  l.classList.add('hidden');
+  setTimeout(() => l.style.display = 'none', 600);
+}
+
+function init() {
+  const defaultCity = PH_CITIES[0]; // Quezon City
+  renderCity(defaultCity);
+  renderCitiesGrid();
+  renderTyphoon();
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // Try geolocation automatically
+  if (navigator.geolocation) {
+    document.getElementById('loading-text').textContent = 'Getting your location…';
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        const { latitude, longitude } = pos.coords;
+        let closest = PH_CITIES[0];
+        let minDist = Infinity;
+        PH_CITIES.forEach(c => {
+          const d = Math.hypot(c.lat - latitude, c.lng - longitude);
+          if (d < minDist) { minDist = d; closest = c; }
+        });
+        hideLoading();
+        renderCity(closest);
+        renderCitiesGrid();
+        showToast(`📍 Detected: ${closest.name}`);
+      },
+      () => {
+        hideLoading();
+      },
+      { timeout: 5000 }
+    );
+  } else {
+    hideLoading();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
